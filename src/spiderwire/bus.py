@@ -105,6 +105,8 @@ class BusMaster:
         if heartbeat_interval > 0:
             try:
                 self.broadcast_setpoints()
+            except ModbusError as e:
+                log.warning("Pre-scan heartbeat skipped: %s", e)
             except Exception:
                 log.exception("Pre-scan heartbeat failed")
             next_heartbeat = time.monotonic() + heartbeat_interval
@@ -113,6 +115,8 @@ class BusMaster:
             if time.monotonic() >= next_heartbeat:
                 try:
                     self.broadcast_setpoints()
+                except ModbusError as e:
+                    log.warning("In-scan heartbeat skipped: %s", e)
                 except Exception:
                     log.exception("In-scan heartbeat failed")
                 next_heartbeat = time.monotonic() + heartbeat_interval
@@ -234,6 +238,11 @@ class BusMaster:
         if time.monotonic() >= self._next_heartbeat:
             try:
                 self.broadcast_setpoints()
+            except ModbusError as e:
+                # Bus integrity issue (timeout / framing / wedged port).
+                # The transport will reopen on the next op; no traceback
+                # needed every 3.5 s during the recovery window.
+                log.warning("Heartbeat broadcast skipped: %s", e)
             except Exception:
                 log.exception("Heartbeat broadcast failed")
             self._next_heartbeat = time.monotonic() + self.heartbeat_interval
